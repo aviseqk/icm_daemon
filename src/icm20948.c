@@ -106,7 +106,7 @@ int icm20948_init(const char *i2c_device, uint8_t addr)
 
 /* This function writes to the device file the register that needs to be read,
  * and then reads the bytes being streamed back to the call by it */
-static int read_bytes(uint8_t reg, uint8_t *buf, size_t len)
+extern int read_bytes(uint8_t reg, uint8_t *buf, size_t len)
 {
     if (write(i2c_fd, &reg, 1) != 1)
         return -1;
@@ -161,6 +161,7 @@ int icm20948_read_gyro(vec3f_t *out)
     out->x = gx / 131.0f; // assuming ±250 dps
     out->y = gy / 131.0f;
     out->z = gz / 131.0f;
+    printf("check - %f", out->x);
     return 0;
 }
 
@@ -197,6 +198,10 @@ int icm20948_read_temp(float *temp)
 
 int icm20948_read_all(imu_data_t *out)
 {
+    // TODO: temporary fix for Gyro Data - remove later or correct maintaining sensor state
+    uint8_t bank0 = 0x00;
+    write_bytes(0x7F, &bank0, 1); // ensure Bank 0 before reading data
+
     if (icm20948_read_accel(&out->accel) < 0)
         return -1;
     if (icm20948_read_gyro(&out->gyro) < 0)
@@ -212,4 +217,31 @@ void icm20948_close(void)
 {
     if (i2c_fd >= 0)
         close(i2c_fd);
+}
+
+int icm20948_check_sensor_state(icm20948_status_t *status)
+{
+    uint8_t val;
+
+    if (read_bytes(0x00, &val, 1) < 0)
+    {
+        fprintf(stderr, "ICM20948: failed to read WHO_AM_I\n");
+        return -1;
+    }
+
+    if (val != 0xEA)
+        fprintf(stderr, "ICM20948: unexpected WHO_AM_I=0x%02X (expected 0xEA)\n", val);
+
+    // --- Read PWR_MGMT_1 (sleep bit) ---
+    if (read_bytes(0x06, &val, 1) < 0)
+        return -1;
+    status->device_awake = ((val & 0x40) == 0); // bit6 = SLEEP, 0=awake
+
+    // --- Read PWR_MGMT_2 (sensor enables) ---
+    if (read_bytes(0x07, &val, 1) < 0)
+        return -1;
+    status->gyro_enabled = ((val & 0x38) == 0);  // bits[5:3] gyro disable
+    status->accel_enabled = ((val & 0x07) == 0); // bits[2:0] accel disable
+
+    return 0;
 }

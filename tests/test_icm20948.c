@@ -15,7 +15,7 @@ int main(void)
         return 1;
     }
 
-    // usleep(10000); // 10 ms delay after init
+    // usleep(10000); // 10 ms delay after initW
 
     // Step 2: Enable bypass mode so magnetometer is visible
     if (icm20948_enable_bypass_mode() < 0)
