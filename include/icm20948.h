@@ -27,7 +27,6 @@ typedef struct imu_data_t {
 int icm20948_init(const char *i2c_device, uint8_t addr);
 int icm20948_read_accel(vec3f_t *out);
 int icm20948_read_gyro(vec3f_t *out);
-int icm20948_read_magneto(vec3f_t *out);
 int icm20948_read_temp(float *out);
 int icm20948_read_all(imu_data_t *out);
 
